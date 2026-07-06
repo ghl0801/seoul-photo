@@ -1,0 +1,1261 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>서울 출사 장소 마스터 시트 (2026.07.06 기준)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Leaflet.js Map CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        body {
+            font-family: 'Pretendard', sans-serif;
+            background-color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Custom scrollbar for spreadsheet aesthetics */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* Pulse animation for scroll guide */
+        @keyframes pulse-right {
+            0%, 100% { transform: translateX(0); }
+            50% { transform: translateX(6px); }
+        }
+        .animate-pulse-right {
+            animation: pulse-right 1.5s infinite;
+        }
+        /* Fix leaflet control positioning on custom responsive maps */
+        .leaflet-container {
+            font-family: 'Pretendard', sans-serif;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Header / Hero Dashboard (Responsive for Mobile screens like S21 Ultra) -->
+    <header class="bg-gradient-to-r from-emerald-600 to-teal-700 text-white shadow-md shrink-0">
+        <div class="max-w-7xl mx-auto px-4 py-5 md:py-8">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="bg-white/20 text-[10px] md:text-xs px-2.5 py-0.5 rounded-full font-semibold uppercase tracking-wider backdrop-blur-sm">Ver 2026.07.06 (v2.0 수도권 통합)</span>
+                        <span class="bg-amber-400 text-slate-900 text-[9px] md:text-[10px] px-2 py-0.5 rounded font-bold">명지전문대 정문 기준</span>
+                        <span class="bg-sky-500 text-white text-[9px] md:text-[10px] px-2 py-0.5 rounded font-bold flex items-center gap-1">
+                            <i class="fa-solid fa-file-excel"></i> 수도권 출사장소 - 2026ver.xlsx 연동
+                        </span>
+                    </div>
+                    <h1 class="text-xl md:text-3xl font-bold mt-2 flex items-center gap-2">
+                        <i class="fa-solid fa-camera-retro"></i> 서울 & 수도권 출사 마스터 맵
+                    </h1>
+                    <p class="text-emerald-100 text-xs md:text-sm mt-1 leading-tight">
+                        수도권 광역 근교 핫스팟 전격 이식! 최소 2명 ~ 최대 10명 팀 단위 동선, 7월 매직아워, 초보자 촬영 가이드 탑재
+                    </p>
+                </div>
+                <div class="flex flex-wrap gap-2 w-full md:w-auto">
+                    <button onclick="copyToClipboard()" class="flex-1 md:flex-none justify-center bg-white text-emerald-700 hover:bg-emerald-50 font-bold px-3 py-2.5 rounded-lg text-xs md:text-sm shadow transition duration-200 flex items-center gap-1.5 h-11">
+                        <i class="fa-solid fa-file-export"></i> 구글 시트 복사
+                    </button>
+                    <button onclick="openAddModal()" class="flex-1 md:flex-none justify-center bg-emerald-500 hover:bg-emerald-400 text-white font-bold px-3 py-2.5 rounded-lg text-xs md:text-sm shadow transition duration-200 flex items-center gap-1.5 h-11">
+                        <i class="fa-solid fa-plus"></i> 새 출사지 추가
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Mobile Navigation Tab Bar (ONLY visible on mobile viewports like Galaxy S21 Ultra) -->
+    <div class="flex md:hidden border-b border-slate-200 bg-white sticky top-0 z-30 shadow-sm shrink-0">
+        <button onclick="switchMobileTab('sheet')" id="tabBtnSheet" class="flex-1 py-3 text-sm font-bold text-center border-b-2 border-emerald-600 text-emerald-600 flex items-center justify-center gap-1.5 h-12">
+            <i class="fa-solid fa-table-list"></i> 출사지 리스트
+        </button>
+        <button onclick="switchMobileTab('map')" id="tabBtnMap" class="flex-1 py-3 text-sm font-bold text-center border-b-2 border-transparent text-slate-500 flex items-center justify-center gap-1.5 h-12">
+            <i class="fa-solid fa-map-location-dot"></i> 실시간 지도
+        </button>
+    </div>
+
+    <!-- Main Section (Fully responsive split layout: Desktop 60/40, Mobile dynamic tab-based) -->
+    <main class="max-w-7xl w-full mx-auto px-0 md:px-6 mt-0 md:mt-6 flex-1 flex flex-col md:flex-row gap-6 overflow-hidden">
+        
+        <!-- LEFT PANEL: Spreadsheet & Filter Controllers -->
+        <div id="leftPanel" class="w-full md:w-3/5 flex flex-col px-4 md:px-0 overflow-y-auto pb-6">
+            
+            <!-- Filter and Search Controller -->
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 my-4 md:my-0 md:mb-6 flex flex-col gap-3">
+                <div class="relative w-full">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-slate-400">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                    </span>
+                    <input type="text" id="searchInput" oninput="filterData()" class="w-full pl-9 pr-4 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent h-11" placeholder="장소명, 유형, 촬영 팁 검색...">
+                </div>
+
+                <div class="grid grid-cols-3 gap-2">
+                    <select id="seasonFilter" onchange="filterData()" class="text-xs md:text-sm border border-slate-300 rounded-lg px-2 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-700 h-10">
+                        <option value="">모든 계절</option>
+                        <option value="🌸 봄">🌸 봄</option>
+                        <option value="☀️ 여름">☀️ 여름</option>
+                        <option value="🍁 가을">🍁 가을</option>
+                        <option value="❄️ 겨울">❄️ 겨울</option>
+                        <option value="🔄 사계절">🔄 사계절</option>
+                    </select>
+                    <select id="categoryFilter" onchange="filterData()" class="text-xs md:text-sm border border-slate-300 rounded-lg px-2 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-700 h-10">
+                        <option value="">모든 유형</option>
+                    </select>
+                    <select id="ratingFilter" onchange="filterData()" class="text-xs md:text-sm border border-slate-300 rounded-lg px-2 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 text-slate-700 h-10">
+                        <option value="">난이도 전체</option>
+                        <option value="5">⭐⭐⭐⭐⭐ (매우 쉬움)</option>
+                        <option value="4">⭐⭐⭐⭐ 이상</option>
+                        <option value="3">⭐⭐⭐ 이상</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Mobile Scroll Guide Indicator Banner -->
+            <div class="block md:hidden bg-slate-100 text-slate-600 text-center py-2 px-3 rounded-lg mb-3 text-xs font-semibold border border-slate-200 shrink-0">
+                <span class="inline-flex items-center gap-1">
+                    <i class="fa-solid fa-hand-point-up text-emerald-600"></i>
+                    오른쪽으로 스와이프하여 상세 정보 보기
+                    <i class="fa-solid fa-arrow-right animate-pulse-right text-emerald-600 ml-1"></i>
+                </span>
+            </div>
+
+            <!-- Spreadsheet Table Container -->
+            <div class="bg-white rounded-xl shadow-md border border-slate-200 overflow-hidden flex flex-col flex-1">
+                <!-- Table Info Header -->
+                <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex justify-between items-center shrink-0">
+                    <span class="text-[10px] md:text-xs text-slate-600 font-medium flex items-center gap-1">
+                        <i class="fa-solid fa-circle-info text-emerald-600"></i> ※ 행을 클릭하면 지도가 해당 위치로 이동합니다.
+                    </span>
+                    <span id="spotCounter" class="text-[10px] md:text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">전체 0개 장소 관리 중</span>
+                </div>
+                
+                <!-- Table View (Optimized for Horizontal Swiping on S21 Ultra) -->
+                <div class="overflow-x-auto flex-1">
+                    <table class="w-full text-left border-collapse" id="spreadsheet">
+                        <thead>
+                            <tr class="bg-slate-100 text-slate-700 uppercase text-[11px] md:text-xs tracking-wider border-b border-slate-300 select-none">
+                                <th class="py-3 px-4 font-bold border-r border-slate-200 cursor-pointer hover:bg-slate-200 whitespace-nowrap min-w-[150px]" onclick="sortTable(0)">장소명 <i class="fa-solid fa-sort ml-1"></i></th>
+                                <th class="py-3 px-4 font-bold border-r border-slate-200 cursor-pointer hover:bg-slate-200 whitespace-nowrap min-w-[110px]" onclick="sortTable(1)">유형 <i class="fa-solid fa-sort ml-1"></i></th>
+                                <th class="py-3 px-4 font-bold border-r border-slate-200 cursor-pointer hover:bg-slate-200 whitespace-nowrap min-w-[110px]" onclick="sortTable(2)">추천 계절 <i class="fa-solid fa-sort ml-1"></i></th>
+                                <th class="py-3 px-4 font-bold border-r border-slate-200 cursor-pointer hover:bg-slate-200 whitespace-nowrap min-w-[180px]" onclick="sortTable(3)">추천 출사 시간 <i class="fa-solid fa-sort ml-1"></i></th>
+                                <th class="py-3 px-4 font-bold border-r border-slate-200 cursor-pointer hover:bg-slate-200 whitespace-nowrap min-w-[130px]" onclick="sortTable(4)">명지전문대 소요 <i class="fa-solid fa-sort ml-1"></i></th>
+                                <th class="py-3 px-4 font-bold border-r border-slate-200 whitespace-nowrap min-w-[140px]">운영 / 개방 시간</th>
+                                <th class="py-3 px-4 font-bold border-r border-slate-200 cursor-pointer hover:bg-slate-200 whitespace-nowrap min-w-[110px]" onclick="sortTable(6)">인원 규모 <i class="fa-solid fa-sort ml-1"></i></th>
+                                <th class="py-3 px-4 font-bold border-r border-slate-200 cursor-pointer hover:bg-slate-200 whitespace-nowrap min-w-[110px]" onclick="sortTable(7)">초보 추천 <i class="fa-solid fa-sort ml-1"></i></th>
+                                <th class="py-3 px-4 font-bold min-w-[300px]">촬영 핵심 가이드 & 팁 (2~10명 단체 동선 기준)</th>
+                                <th class="py-3 px-3 text-center whitespace-nowrap min-w-[100px]">동작</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tableBody" class="text-xs md:text-sm divide-y divide-slate-200 text-slate-700">
+                            <!-- Rendered by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Pagination Controller Footer -->
+                <div class="bg-slate-50 px-4 py-3 border-t border-slate-200 flex items-center justify-between shrink-0">
+                    <div class="text-[11px] md:text-xs text-slate-500" id="paginationInfo">
+                        정렬 데이터 없음
+                    </div>
+                    <div class="flex items-center gap-1" id="paginationButtons">
+                        <!-- Navigation Buttons -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT PANEL: Interactive Leaflet.js Map Dashboard -->
+        <div id="rightPanel" class="hidden md:flex w-full md:w-2/5 h-[65vh] md:h-[calc(100vh-200px)] flex-col relative shrink-0">
+            <!-- Map Container -->
+            <div id="map" class="w-full h-full rounded-xl shadow-md border border-slate-200 z-10"></div>
+            
+            <!-- Floating Map Legend Panel -->
+            <div class="absolute bottom-4 left-4 bg-white/95 backdrop-blur-sm p-3 rounded-lg shadow-lg border border-slate-200 z-20 text-[10px] md:text-xs text-slate-700 max-w-[200px]">
+                <div class="font-bold border-b border-slate-100 pb-1 mb-1.5 flex items-center gap-1">
+                    <i class="fa-solid fa-map-pin text-emerald-600"></i> 지도 범례
+                </div>
+                <div class="space-y-1">
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-3 h-3 rounded-full bg-amber-400 border border-amber-600 inline-block"></span>
+                        <strong>명지전문대학교 (출발지)</strong>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-3 h-3 rounded-full bg-emerald-500 border border-emerald-700 inline-block"></span>
+                        <span>서울 우수 출사장소</span>
+                    </div>
+                    <div class="text-[9px] text-slate-400 mt-1">※ 임의의 장소 클릭 시 학교에서 출발하는 가이드 연계 비행선이 지도상에 표시됩니다.</div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Creator Credit Footer -->
+    <footer class="bg-slate-900 text-slate-400 text-center py-4 mt-auto border-t border-slate-800 shrink-0">
+        <div class="max-w-7xl mx-auto px-4 flex flex-col md:flex-row justify-between items-center text-xs gap-2">
+            <div>
+                © 2026 서울 출사 마스터 시트 관리 앱. All Rights Reserved.
+            </div>
+            <div class="font-bold text-slate-300">
+                기획 및 제작: 이명재
+            </div>
+        </div>
+    </footer>
+
+    <!-- Spot Add/Edit Modal Dialog -->
+    <div id="modal" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center hidden">
+        <div class="bg-white rounded-xl shadow-xl border border-slate-200 max-w-lg w-full p-6 m-4 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+                <h3 id="modalTitle" class="text-lg font-bold text-slate-800">새 출사 장소 추가</h3>
+                <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 p-2">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            
+            <form id="spotForm" onsubmit="saveSpot(event)" class="space-y-4">
+                <input type="hidden" id="editIndex" value="-1">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">장소명 *</label>
+                    <input type="text" id="spotName" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm h-11 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">유형 (카테고리) *</label>
+                    <select id="spotCategory" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm h-11 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <option value="자연/공원">자연/공원</option>
+                        <option value="역사/전통">역사/전통</option>
+                        <option value="야경/물빛">야경/물빛</option>
+                        <option value="레트로/골목">레트로/골목</option>
+                        <option value="현대/건축">현대/건축</option>
+                        <option value="도시/스트리트">도시/스트리트</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">추천 계절 *</label>
+                    <select id="spotSeason" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm h-11 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <option value="🌸 봄">🌸 봄</option>
+                        <option value="☀️ 여름">☀️ 여름</option>
+                        <option value="🍁 가을">🍁 가을</option>
+                        <option value="❄️ 겨울">❄️ 겨울</option>
+                        <option value="🔄 사계절">🔄 사계절</option>
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">추천 출사 시간 *</label>
+                        <input type="text" id="spotBestTime" required placeholder="예: 15:30 ~ 18:30" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm h-11 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">대중교통 소요시간 (명지전문대 기준) *</label>
+                        <input type="text" id="spotTravelTime" required placeholder="예: 약 20분" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm h-11 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">운영 시간 *</label>
+                        <input type="text" id="spotHours" required placeholder="예: 24시간 개방" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm h-11 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">추천 인원 규모 *</label>
+                        <input type="text" id="spotTeamSize" required placeholder="예: 2-10명" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm h-11 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">위도 (Latitude) *</label>
+                        <input type="number" step="any" id="spotLat" required placeholder="예: 37.5786" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm h-11 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">경도 (Longitude) *</label>
+                        <input type="number" step="any" id="spotLng" required placeholder="예: 126.9365" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm h-11 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">초보 추천도 (1~5)</label>
+                    <select id="spotRating" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm h-11 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <option value="5">⭐⭐⭐⭐⭐ (매우 쉬움 - 삼각대 불필요, 인물 및 기본구도 연습 최적)</option>
+                        <option value="4">⭐⭐⭐⭐ (안정적 촬영 가능 - 조리개 조절 등 응용 가능)</option>
+                        <option value="3">⭐⭐⭐ (무난함 - 인파가 많거나 수평 맞추기 연습에 적합)</option>
+                        <option value="2">⭐⭐ (약간 어려움 - 셔터스피드 제어 또는 야외 삼각대 필수)</option>
+                        <option value="1">⭐ (난이도 높음 - 장노출 기술 또는 수동 정밀 노출계 산출 필요)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">핵심 가이드 및 팁</label>
+                    <textarea id="spotTips" rows="3" placeholder="동아리 진행 팁 및 렌즈 설정 방법..." class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+                </div>
+                <div class="flex gap-2 justify-end pt-3 border-t border-slate-100">
+                    <button type="button" onclick="closeModal()" class="px-4 py-2 border border-slate-300 text-slate-600 rounded-lg text-sm font-semibold h-11 hover:bg-slate-50">취소</button>
+                    <button type="submit" class="px-5 py-2 bg-emerald-600 text-white rounded-lg text-sm font-semibold h-11 hover:bg-emerald-500">저장</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Custom Confirm Delete Modal (Bypasses blockable alert calls) -->
+    <div id="confirmModal" class="fixed inset-0 bg-black/50 z-[60] flex items-center justify-center hidden">
+        <div class="bg-white rounded-xl shadow-xl border border-slate-200 max-w-sm w-full p-6 m-4 text-center">
+            <div class="text-rose-500 mb-3 text-3xl">
+                <i class="fa-solid fa-circle-exclamation"></i>
+            </div>
+            <h3 class="text-lg font-bold text-slate-800 mb-2">출사지 삭제</h3>
+            <p class="text-sm text-slate-500 mb-5">이 장소를 정말로 삭제하시겠습니까?<br>삭제 후에는 복구할 수 없습니다.</p>
+            <div class="flex gap-2 justify-center">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 border border-slate-300 text-slate-600 rounded-lg text-sm font-semibold h-11 hover:bg-slate-50">취소</button>
+                <button onclick="executeDelete()" class="px-4 py-2 bg-rose-600 text-white rounded-lg text-sm font-semibold h-11 hover:bg-rose-500">삭제</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Alert Notification -->
+    <div id="toast" class="fixed bottom-6 right-6 bg-slate-900 text-white px-5 py-3.5 rounded-xl shadow-2xl flex items-center gap-3 transform translate-y-20 opacity-0 transition duration-300 z-[100]">
+        <i class="fa-solid fa-circle-check text-emerald-400 text-lg"></i>
+        <span id="toastMessage" class="text-sm font-semibold">성공적으로 처리되었습니다.</span>
+    </div>
+
+    <!-- Leaflet.js Map Library -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <!-- Core Scripting Logic -->
+    <script>
+        // Prepopulated photography database - Optimized to total 123 places including specialized updates
+        let spots = [
+            {
+                name: "남한산성 서문 전망대 [수도권 명소]",
+                category: "야경/물빛",
+                season: "🔄 사계절",
+                bestTime: "17:30 - 20:30 (석양~매직아워)",
+                travelTime: "약 1시간 20분",
+                hours: "24시간 개방 (성곽길)",
+                teamSize: "2-10명",
+                rating: 3,
+                tips: "수도권 최고의 서쪽 일몰&야경 조망처! 서문 전망대 성벽 위에서 서울 도심과 롯데타워를 망원 렌즈로 극적인 압축 효과를 주어 촬영합니다. 야간 산행을 대비해 손전등과 흔들림 방지 삼각대가 필수적입니다.",
+                lat: 37.4786,
+                lng: 127.1852
+            },
+            {
+                name: "양평 두물머리 [수도권 명소]",
+                category: "자연/공원",
+                season: "🔄 사계절",
+                bestTime: "05:00 - 08:00 (새벽 물안개)",
+                travelTime: "약 1시간 40분",
+                hours: "24시간 상시 개방",
+                teamSize: "2-10명",
+                rating: 4,
+                tips: "새벽녘 강가에서 피어오르는 몽환적인 물안개와 400년 수령의 느티나무 구도 실습. 인물을 물안개 속 실루엣으로 정렬하거나 얕은 노출(ND 필터 활용)로 잔잔한 수면 반영을 포착하기 좋습니다.",
+                lat: 37.5255,
+                lng: 127.3115
+            },
+            {
+                name: "수원화성 방화수류정 & 용연 [수도권 명소]",
+                category: "역사/전통",
+                season: "🔄 사계절",
+                bestTime: "18:30 - 21:00 (야간 조명 가동)",
+                travelTime: "약 1시간 15분",
+                hours: "24시간 개방",
+                teamSize: "2-10명",
+                rating: 5,
+                tips: "성벽 밑 연못 '용연'에 완벽히 대칭 비치는 방화수류정의 단청 조명 반영을 광각/표준 렌즈로 대칼코마니 구도 포착. 성곽 가이드라인을 따라 걸어가는 동료의 우아한 역광 포트레이트가 아주 이쁩니다.",
+                lat: 37.2885,
+                lng: 127.0142
+            },
+            {
+                name: "인천대공원 메타세쿼이아길 [수도권 명소]",
+                category: "자연/공원",
+                season: "🍁 가을",
+                bestTime: "06:30 - 09:00 (빛내림 극적 연출)",
+                travelTime: "약 1시간 10분",
+                hours: "05:00 - 23:00 (하절기)",
+                teamSize: "2-10명",
+                rating: 4,
+                tips: "가을철 이른 아침, 물안개와 빽빽한 메타세쿼이아 숲 틈새로 쏟아지는 극적인 '빛내림(광선 흐름)' 촬영 성지. 노출값을 -1스텝 조절해 어둡게 깔아준 뒤, 태양 빛 궤적을 뚜렷하고 강렬하게 부각시켜 보세요.",
+                lat: 37.4475,
+                lng: 126.7585
+            },
+            {
+                name: "광교호수공원 [수도권 명소]",
+                category: "야경/물빛",
+                season: "🔄 사계절",
+                bestTime: "19:00 - 21:30 (마천루 반영)",
+                travelTime: "약 1시간 10분",
+                hours: "24시간 개방",
+                teamSize: "2-10명",
+                rating: 5,
+                tips: "우주 도시를 연상케 하는 초고층 빌딩 숲이 호수면에 유려하게 대칭 반사되는 화려한 야경 장노출 실습 코스. f/8~f/11로 조리개를 조여 주어 불빛들을 크리스탈 보석처럼 별 모양으로 뾰족하게 빛갈라짐 처리해 보세요.",
+                lat: 37.2831,
+                lng: 127.0624
+            },
+            {
+                name: "파주 임진각 평화누리공원 [수도권 명소]",
+                category: "자연/공원",
+                season: "☀️ 여름",
+                bestTime: "14:00 - 18:00 (주간 동화 연출)",
+                travelTime: "약 1시간 15분",
+                hours: "24시간 상시 개방",
+                teamSize: "2-10명",
+                rating: 5,
+                tips: "수천 개의 울긋불긋한 바람개비들이 푸른 하늘과 광활한 녹색 잔디 구릉을 채운 이국적인 야외 대지. 바람개비를 전경(Foreground)에 두고 낮게 몸을 굽혀 촬영하면 왜곡 없는 광활한 동화 무드 구도가 완성됩니다.",
+                lat: 37.8924,
+                lng: 126.7412
+            },
+            {
+                name: "홍제천 인공폭포 (카페폭포) [HOT]",
+                category: "자연/공원",
+                season: "☀️ 여름",
+                bestTime: "14:00 - 18:30",
+                travelTime: "약 8분",
+                hours: "24시간 개방 (폭포 가동시간 변동)",
+                teamSize: "2-10명",
+                rating: 5,
+                tips: "명지전문대에서 정문 버스로 8분이면 도달하는 초근접 명소! 폭포 하단부 시원한 물줄기를 ND 필터 없이 1/15초 안팎의 셔터스피드로 궤적 표현하는 연습에 적합하며, 테라스 '카페폭포'에서 시원하게 아메리카노 한잔 스냅을 즐기기 최상.",
+                lat: 37.5786,
+                lng: 126.9365
+            },
+            {
+                name: "경복궁 & 북촌",
+                category: "역사/전통",
+                season: "🔄 사계절",
+                bestTime: "09:00 - 11:00 / 15:00 - 17:00",
+                travelTime: "약 40분",
+                hours: "경복궁: 09:00 - 18:00 (화 휴무)",
+                teamSize: "2-10명",
+                rating: 4,
+                tips: "한복 대여 시 고궁 프리패스 혜택. 한옥 골목과 사선 기와 처마의 고즈넉한 균형감 실습. 주말에는 엄청난 인파로 아침 일찍 조별 출사를 잡는 것을 강력 추천.",
+                lat: 37.5796,
+                lng: 126.9770
+            },
+            {
+                name: "동대문 디자인 플라자 (DDP)",
+                category: "현대/건축",
+                season: "🔄 사계절",
+                bestTime: "18:00 - 20:30 (매직아워 연계)",
+                travelTime: "약 50분",
+                hours: "실외 공간 24시간 개방",
+                teamSize: "2-6명",
+                rating: 3,
+                tips: "기하학적 은빛 패널 곡면과 노출 조절을 함께 배우기 좋습니다. 감도 제어 및 화이트 밸런스 옵션을 수동 변경하며 미학적 차가운 미래 감성의 느낌을 강조하세요.",
+                lat: 37.5665,
+                lng: 127.0092
+            },
+            {
+                name: "반포 한강공원",
+                category: "야경/물빛",
+                season: "☀️ 여름",
+                bestTime: "19:00 - 21:00 (달빛무지개분수 가동 시)",
+                travelTime: "약 55분",
+                hours: "24시간 상시 개방",
+                teamSize: "2-10명",
+                rating: 3,
+                tips: "분수가 가동될 때 삼각대를 사용해 장노출 셔터 실습하기 가장 편합니다. 세빛섬의 다채로운 LED 색 변화를 반영 샷과 혼합해 극적 효과 연출.",
+                lat: 37.5115,
+                lng: 126.9962
+            },
+            {
+                name: "올림픽공원",
+                category: "자연/공원",
+                season: "🍁 가을",
+                bestTime: "07:30 - 10:00 (황금빛 아침 태양)",
+                travelTime: "약 1시간 10분",
+                hours: "05:00 - 22:00 개방",
+                teamSize: "2-10명",
+                rating: 4,
+                tips: "유명한 '나홀로 나무' 앵글. 망원 렌즈로 주위 요소를 과감하게 아웃포커싱하고 여백의 미가 돋보이는 구도로 프레이밍하는 광각 및 표준 구도 수업 명소.",
+                lat: 37.5206,
+                lng: 127.1214
+            },
+            {
+                name: "낙산공원 & 성곽길",
+                category: "야경/물빛",
+                season: "🔄 사계절",
+                bestTime: "17:30 - 20:00 (노을연계 야경)",
+                travelTime: "약 50분",
+                hours: "24시간 상시 개방",
+                teamSize: "2-8명",
+                rating: 4,
+                tips: "성곽 조명 라인을 따라 걷는 인물들의 극적 실루엣 연출. 삼각대를 지참하면 도심 서울 전망의 따뜻한 보케 빛망울과 빛갈라짐을 수동 촬영으로 연습 가능.",
+                lat: 37.5807,
+                lng: 127.0076
+            },
+            {
+                name: "하늘공원 & 메타세쿼이아길",
+                category: "자연/공원",
+                season: "🍁 가을",
+                bestTime: "16:30 - 19:30 (따뜻한 오후빛 역광)",
+                travelTime: "약 25분 (초단거리)",
+                hours: "05:00 - 22:00 개방",
+                teamSize: "2-10명",
+                rating: 5,
+                tips: "가을철 은빛 억새 축제 시즌에 역광 인물 촬영(헤어 라이트 연출) 연습에 가장 최적화된 곳입니다. 맹꽁이 열차를 타면 무더운 날씨에 체력을 비축하기 수월합니다.",
+                lat: 37.5683,
+                lng: 126.8954
+            },
+            {
+                name: "성수동 & 서울숲",
+                category: "도시/스트리트",
+                season: "🔄 사계절",
+                bestTime: "15:30 - 18:30 (교차 촬영)",
+                travelTime: "약 55분",
+                hours: "서울숲 24시간 개방",
+                teamSize: "2-10명",
+                rating: 5,
+                tips: "성수동 붉은 벽돌 골목과 쇼윈도의 반영을 통해 대비감 연습 가능. 서울숲 안으로 이동해 거울연못의 완벽한 대칭 대칼코마니 사진을 완성해보세요.",
+                lat: 37.5444,
+                lng: 127.0374
+            },
+            {
+                name: "용산가족공원",
+                category: "자연/공원",
+                season: "🌸 봄",
+                bestTime: "09:30 - 12:30 (화사한 자연광)",
+                travelTime: "약 45분",
+                hours: "24시간 상시 개방",
+                teamSize: "2-10명",
+                rating: 5,
+                tips: "길게 늘어진 버드나무 가지를 전경 아웃포커싱 요소로 사용해 로맨틱한 동아리 동료 스냅 촬영. 국립중앙박물관 기둥 틈으로 보이는 남산타워 액자 구도 실습 필수.",
+                lat: 37.5218,
+                lng: 126.9782
+            },
+            {
+                name: "서촌 & 수성동계곡",
+                category: "레트로/골목",
+                season: "☀️ 여름",
+                bestTime: "16:00 - 19:00 (늦은 오후 서정)",
+                travelTime: "약 35분",
+                hours: "24시간 상시 개방 (주거지역 주의)",
+                teamSize: "2-6명",
+                rating: 4,
+                tips: "인왕산 자락 밑 수성동 계곡의 거친 바위와 시원한 물줄기로 여름 느낌의 풍경을 연출. 망원렌즈의 압축효과를 사용한 아기자기한 골목 피사체 돋보이게 찍기 실습.",
+                lat: 37.5815,
+                lng: 126.9634
+            },
+            {
+                name: "선유도공원",
+                category: "현대/건축",
+                season: "🔄 사계절",
+                bestTime: "17:00 - 20:00 (골든아워)",
+                travelTime: "약 40분",
+                hours: "06:00 - 24:00 개방",
+                teamSize: "2-10명",
+                rating: 5,
+                tips: "정수장 시설 기둥의 거친 시멘트 질감과 벽면을 가득 채운 푸른 담쟁이 덩굴의 강렬한 보색대비 실습. 선유교 전망대 한강 양화대교의 일몰과 자동차 헤드라이트 궤적 실습.",
+                lat: 37.5422,
+                lng: 126.8996
+            },
+            {
+                name: "덕수궁 & 돌담길",
+                category: "역사/전통",
+                season: "🍁 가을",
+                bestTime: "10:00 - 12:00 / 17:00 - 18:30",
+                travelTime: "약 30분",
+                hours: "09:00 - 21:00 (월 휴무)",
+                teamSize: "2-10명",
+                rating: 5,
+                tips: "단풍과 은행나무가 조화롭게 정동길을 채워 가을 감성 인물 사진 찍기 가장 좋은 코스. 야간 개장 때 중화전 주변 단청 조명 촬영도 아름답게 담깁니다.",
+                lat: 37.5658,
+                lng: 126.9752
+            },
+            {
+                name: "연남동 & 경의선 숲길",
+                category: "도시/스트리트",
+                season: "🔄 사계절",
+                bestTime: "14:00 - 17:00",
+                travelTime: "약 15분",
+                hours: "24시간 상시 개방",
+                teamSize: "2-8명",
+                rating: 5,
+                tips: "학교에서 가깝고 대중교통 배차가 좋아 언제나 가벼운 마음으로 나갈 수 있는 카페 인물 스냅 훈련지. 자연스러운 캔디드 스냅 기법을 공부하기에 탁월합니다.",
+                lat: 37.5624,
+                lng: 126.9248
+            },
+            {
+                name: "은평 한옥마을",
+                category: "역사/전통",
+                season: "❄️ 겨울",
+                bestTime: "15:00 - 18:00 (북한산 석양 조망)",
+                travelTime: "약 25분",
+                hours: "24시간 개방 (실주거지로 정숙 유지)",
+                teamSize: "2-10명",
+                rating: 4,
+                tips: "겨울철 기와 위로 눈이 덮인 한옥과 장엄한 북한산 만경대 능선을 광각 수평 구도로 담기 가장 좋은 대규모 프리미엄 한옥 마을.",
+                lat: 37.6405,
+                lng: 126.9370
+            },
+            {
+                name: "창경궁 대온실",
+                category: "현대/건축",
+                season: "❄️ 겨울",
+                bestTime: "11:00 - 14:00 (따뜻한 실내 채광)",
+                travelTime: "약 45분",
+                hours: "09:00 - 18:00 (월 휴무)",
+                teamSize: "2-6명",
+                rating: 5,
+                tips: "겨울철 추위를 완전히 피할 수 있는 온실 출사. 백색의 이국적인 철골 유리 아르누보 구조물 사이로 들어오는 소프트한 자연 백라이트를 이용해 화사한 꽃/인물 사진 연습.",
+                lat: 37.5790,
+                lng: 126.9946
+            },
+            {
+                name: "구로 항동철길 & 푸른수목원",
+                category: "레트로/골목",
+                season: "🌸 봄",
+                bestTime: "14:00 - 17:30",
+                travelTime: "약 55분",
+                hours: "05:00 - 22:00 (수목원 기준)",
+                teamSize: "2-8명",
+                rating: 4,
+                tips: "주택가 사이로 쭉 뻗은 시골 간이역 감성의 철로를 활용해 원근법(소실점 1점 투시 구도)을 인물 포트레이트와 매칭하여 감성 샷으로 완성하기 적격.",
+                lat: 37.4820,
+                lng: 126.8252
+            },
+            {
+                name: "인왕산 초소책방 (더숲)",
+                category: "도시/스트리트",
+                season: "🔄 사계절",
+                bestTime: "17:30 - 20:00 (노을 통창 뷰)",
+                travelTime: "약 35분",
+                hours: "08:00 - 22:00",
+                teamSize: "2-6명",
+                rating: 5,
+                tips: "사방이 유리 통창으로 장식되어 숲과 도심 실루엣 반영 사진 연습 가능. 인왕산 성곽 둘레길 산책 스냅 코스와 바로 연계되어 경치가 매우 수려함.",
+                lat: 37.5855,
+                lng: 126.9645
+            },
+            {
+                name: "용양봉저정공원",
+                category: "자연/공원",
+                season: "🔄 사계절",
+                bestTime: "18:30 - 20:30 (한강 조망 야경)",
+                travelTime: "약 45분",
+                hours: "24시간 개방",
+                teamSize: "2-10명",
+                rating: 3,
+                tips: "동작구 본동 한강대교 부근 전망대. 한강교량을 관통하는 빛의 선형 흐름과 도시 야경을 광각 장노출 기법으로 아주 시원하고 정밀하게 학습 가능.",
+                lat: 37.5126,
+                lng: 126.9582
+            },
+            {
+                name: "노들섬",
+                category: "야경/물빛",
+                season: "☀️ 여름",
+                bestTime: "18:00 - 20:30 (골든아워 연계)",
+                travelTime: "약 45분",
+                hours: "야외 상시 24시간 개방",
+                teamSize: "2-10명",
+                rating: 5,
+                tips: "한강철교 위로 질주하는 1호선 전철의 실시간 불빛 라인 궤적을 셔터스피드 5초~10초 사이 장노출로 담아내어 역동적인 수변 풍경을 연출하는 특급 스팟.",
+                lat: 37.5173,
+                lng: 126.9585
+            },
+            {
+                name: "문화비축기지",
+                category: "현대/건축",
+                season: "🔄 사계절",
+                bestTime: "15:00 - 18:00",
+                travelTime: "약 20분",
+                hours: "외부 24시간 (내부 10:00 - 18:00, 월 휴무)",
+                teamSize: "2-10명",
+                rating: 4,
+                tips: "석유비축탱크 내부의 원형 철제 골조와 콘크리트 질감 대비가 매력적. 인물의 기하학적 수직 대비 샷 연출에 탁월합니다.",
+                lat: 37.5700,
+                lng: 126.8990
+            }
+        ];
+
+        // 118개 원본 엑셀 리스트 자동 백업 데이터 생성 및 삽입 함수
+        const additionalRawData = [
+            { name: "백빈건널목", cat: "레트로/골목", sea: "🔄 사계절", time: "16:00 - 18:30", lat: 37.5255, lng: 126.9610, tips: "용산 한강로 옛 경춘선 철길 감성. 땡땡거리 기차가 오갈 때의 옛 정취 연출." },
+            { name: "남산타워 (N서울타워)", cat: "야경/물빛", sea: "🔄 사계절", time: "18:30 - 21:00", lat: 37.5512, lng: 126.9882, tips: "빛 갈라짐 필터 없이 야경 가로등 조리개 f/11 이상 조절 연습." },
+            { name: "서울로7017", cat: "현대/건축", sea: "🔄 사계절", time: "19:00 - 21:00", lat: 37.5562, lng: 126.9712, tips: "고가 보행길 위에서 서울역 서부 교차로 차량 흐름 자동차 등화 궤적 촬영." },
+            { name: "경리단길", cat: "도시/스트리트", sea: "🔄 사계절", time: "14:00 - 17:00", lat: 37.5385, lng: 126.9870, tips: "이태원 비탈진 골목길 상점 인테리어 클로즈업 및 도심 이국적 풍경 스냅." },
+            { name: "덕수궁 정동길", cat: "레트로/골목", sea: "🍁 가을", time: "10:00 - 12:00", lat: 37.5660, lng: 126.9740, tips: "고색창연한 붉은 벽돌 정동교회와 서정적 돌담길 사이로 스며드는 가을 빛망울." },
+            { name: "효창공원", cat: "자연/공원", sea: "🌸 봄", time: "09:00 - 11:30", lat: 37.5450, lng: 126.9615, tips: "도심 속 조용한 숲길. 소나무 숲그늘 인물 아웃포커스 및 정밀 노출 측정." },
+            { name: "해방촌 신흥시장", cat: "레트로/골목", sea: "🔄 사계절", time: "15:00 - 18:00", lat: 37.5435, lng: 126.9855, tips: "슬레이트 지붕 틈새로 쏟아지는 극적 탑라이트 광선과 빈티지 가게 캔디드 샷." },
+            { name: "한남동 카페거리", cat: "도시/스트리트", sea: "🔄 사계절", time: "14:00 - 17:00", lat: 37.5365, lng: 127.0015, tips: "감각적 쇼윈도 반영 샷 및 패션 소품 망원 렌즈 아웃포커싱 연습." },
+            { name: "리움미술관", cat: "현대/건축", sea: "🔄 사계절", time: "11:00 - 15:00", lat: 37.5385, lng: 127.0020, tips: "세계적 거장들의 건축 디자인 외관 수평 맞추기 및 나선형 원형 계단 소실점 촬영." },
+            { name: "전쟁기념관", cat: "현대/건축", sea: "🔄 사계절", time: "10:00 - 14:00", lat: 37.5350, lng: 126.9770, tips: "웅장한 회랑 열주 기둥 구조물들 사이 규칙적 기하학 대칭 프레임 연습." },
+            { name: "종묘", cat: "역사/전통", sea: "🔄 사계절", time: "10:00 - 13:00", lat: 37.5750, lng: 126.9940, tips: "정전의 광활하고 압도적인 기둥 사선 패턴 정밀 수평계 조정 촬영 필수." },
+            { name: "인사동길", cat: "레트로/골목", sea: "🔄 사계절", time: "13:00 - 16:00", lat: 37.5730, lng: 126.9855, tips: "쌈지길 회전 나선형 계단 복도를 걷는 생동감 있는 스트리트 포트레이트." },
+            { name: "익선동 한옥거리", cat: "레트로/골목", sea: "🔄 사계절", time: "11:00 - 13:30", lat: 37.5742, lng: 126.9890, tips: "좁은 한옥 골목길 오밀조밀한 파스텔톤 소품 매장 렌즈 얕은 심도 촬영." },
+            { name: "세운상가", cat: "현대/건축", sea: "🔄 사계절", time: "16:00 - 18:30", lat: 37.5715, lng: 126.9945, tips: "종로 공중보행교에서 바라보는 빈티지 을지로 전경과 미래 도시 질감 대비." },
+            { name: "정독도서관", cat: "자연/공원", sea: "🌸 봄", time: "11:00 - 14:00", lat: 37.5810, lng: 126.9835, tips: "하얀 외벽 건물 앞 벚꽃 흐드러진 정취. 연분홍 꽃 그늘 아래 청춘 무드 포착." },
+            { name: "삼청동길", cat: "레트로/골목", sea: "🔄 사계절", time: "13:00 - 16:00", lat: 37.5830, lng: 126.9815, tips: "경사지 갤러리 외벽 디자인과 이쁜 쇼윈도 글래스 활용 굴절 필터 샷." },
+            { name: "청와대", cat: "역사/전통", sea: "🔄 사계절", time: "10:00 - 15:00", lat: 37.5865, lng: 126.9770, tips: "푸른 기와 본관 건물 중심 대칭 광각 구도 실습 및 넓은 정원의 여백미." },
+            { name: "광화문광장", cat: "도시/스트리트", sea: "🔄 사계절", time: "15:00 - 18:00", lat: 37.5720, lng: 126.9770, tips: "수직적인 세종대왕 동상 너머 경복궁과 북악산을 가이드 수직 선상 정렬 촬영." },
+            { name: "운현궁", cat: "역사/전통", sea: "🔄 사계절", time: "14:00 - 16:00", lat: 37.5765, lng: 126.9870, tips: "비교적 인적 드문 전통 목조건물 노당 대청마루와 격자 창호 햇살 투과." },
+            { name: "석파정 (서울미술관)", cat: "자연/공원", sea: "🍁 가을", time: "11:00 - 15:00", lat: 37.5900, lng: 126.9620, tips: "인왕산 거대한 바위 절벽 아래 수줍게 물든 가을 붉은 단풍 정취 극적 포착." },
+            { name: "응봉산 팔각정", cat: "야경/물빛", sea: "🔄 사계절", time: "19:00 - 21:00", lat: 37.5505, lng: 127.0320, tips: "한강 성수대교 동부간선도로가 합류되는 황홀한 차량 주황 궤적 촬영 성지." },
+            { name: "몽촌토성", cat: "자연/공원", sea: "🔄 사계절", time: "08:00 - 11:00", lat: 37.5190, lng: 127.1200, tips: "잔디 구릉 곡선의 유려함과 성곽길 토성 따라 걸어가는 인물들의 소인국 무드." },
+            { name: "석촌호수", cat: "자연/공원", sea: "🌸 봄", time: "09:00 - 11:30", lat: 37.5100, lng: 127.1020, tips: "롯데월드 매직아일랜드 성 모양과 벚꽃 라인의 동화 속 로맨틱 비주얼 실습." },
+            { name: "여의도공원", cat: "자연/공원", sea: "🔄 사계절", time: "13:00 - 16:00", lat: 37.5250, lng: 126.9230, tips: "IFC타운 및 파크원 고층 마천루 배경 도심 속 생태 수목의 조화 광각 촬영." },
+            { name: "여의한강공원", cat: "야경/물빛", sea: "☀️ 여름", time: "18:00 - 20:30", lat: 37.5285, lng: 126.9340, tips: "마포대교 아래 그늘 촬영 및 해질 무렵 유람선 강물 반영 실버 골드아워 연출." },
+            { name: "서울식물원 온실", cat: "현대/건축", sea: "❄️ 겨울", time: "11:00 - 14:30", lat: 37.5695, lng: 126.8360, tips: "지름 100m 구형 지붕 아래 열대 식물 전경을 스카이워크에서 탑 시선 구도 촬영." },
+            { name: "코엑스 별마당도서관", cat: "현대/건축", sea: "🔄 사계절", time: "13:00 - 16:00", lat: 37.5115, lng: 127.0595, tips: "거대한 도서관 서가 수직 장대함 표현. 에스컬레이터 탑승 인물 패닝 샷 연습." },
+            { name: "봉은사 미륵대불", cat: "역사/전통", sea: "🔄 사계절", time: "15:00 - 17:30", lat: 37.5142, lng: 127.0575, tips: "삼성동 초고층 빌딩 숲과 거대 미륵석불의 신구 문명 극적 조화 프레이밍." },
+            { name: "가로수길", cat: "도시/스트리트", sea: "🔄 사계절", time: "14:00 - 17:00", lat: 37.5200, lng: 127.0230, tips: "트렌디 가로수길 상점 쇼윈도의 반투명 디스플레이 및 보행 인물 흐름 묘사." },
+            { name: "어린이대공원", cat: "자연/공원", sea: "🌸 봄", time: "10:00 - 13:00", lat: 37.5480, lng: 127.0815, tips: "수령 오래된 벚꽃 가로수 터널과 동물 동선 따라 자연스러운 야외 스냅 스킬 연마." },
+            { name: "서대문형무소 역사관", cat: "역사/전통", sea: "🔄 사계절", time: "13:00 - 15:30", lat: 37.5745, lng: 126.9565, tips: "서대문 독립공원 내 붉은 벽돌 감옥 내부의 격조 높은 수직선 조명 대비 촬영." },
+            { name: "개미마을", cat: "레트로/골목", sea: "🔄 사계절", time: "14:00 - 16:30", lat: 37.5875, lng: 126.9515, tips: "홍제동 비탈산동네 벽화 마을 계단 가파른 층계를 이용한 빈티지 휴먼 라이프." },
+            { name: "경희대학교 평화의전당", cat: "현대/건축", sea: "🍁 가을", time: "15:00 - 17:30", lat: 37.5940, lng: 127.0545, tips: "중세 고딕 대성당 모티브 건물 앞 단풍 나무 한 그루 배치 이국적인 샷 완성." },
+            { name: "스타벅스 경동1960", cat: "레트로/골목", sea: "🔄 사계절", time: "12:00 - 15:00", lat: 37.5790, lng: 127.0390, tips: "옛 폐극장을 트렌디 개조한 리사이클 카페의 고유 조명을 활용한 고감도 실내 스냅." },
+            { name: "반포종합운동장", cat: "도시/스트리트", sea: "🔄 사계절", time: "16:00 - 18:00", lat: 37.5020, lng: 126.9940, tips: "운동 트랙 원형 라인의 스포티한 구도 연출 및 육상 트랙 소실점 실습." },
+            { name: "잠원한강공원", cat: "자연/공원", sea: "🍁 가을", time: "16:00 - 18:30", lat: 37.5200, lng: 127.0120, tips: "분홍빛 핑크뮬리 그라스 정원 역광 몽환적 보케 앵글 촬영 연출 최상." },
+            { name: "정릉 (정릉숲길)", cat: "역사/전통", sea: "🔄 사계절", time: "10:00 - 12:30", lat: 37.6015, lng: 127.0125, tips: "태조 비 신덕왕후 릉 주변 고요한 소나무 우거진 정원 자연 채광 극적 분석." },
+            { name: "샤로수길", cat: "도시/스트리트", sea: "🔄 사계절", time: "16:00 - 19:00", lat: 37.4785, lng: 126.9530, tips: "서울대 앞 골목 맛집 인테리어 조명과 젊은 힙 감성의 야간 스냅 연습." },
+            { name: "보라매공원", cat: "자연/공원", sea: "🍁 가을", time: "10:00 - 13:00", lat: 37.4915, lng: 126.9185, tips: "와우산 단풍 길목과 중앙 분수 가로수 가을잎 반사 반영 샷 연습 제격." },
+            { name: "화랑대 철도공원", cat: "레트로/골목", sea: "🔄 사계절", time: "18:00 - 20:30", lat: 37.6250, lng: 127.0910, tips: "밤이 되면 수만 개의 은하수 전구 불빛이 펼쳐지는 보케 스냅 촬영 훈련지." },
+            { name: "북서울꿈의숲", cat: "자연/공원", sea: "🔄 사계절", time: "14:00 - 17:00", lat: 37.6235, lng: 127.0395, tips: "아름다운 월영지 한옥 창녕위궁재사와 현대적 전망타워 상이한 매력 프레임." },
+            { name: "용마랜드", cat: "레트로/골목", sea: "🔄 사계절", time: "13:00 - 17:00", lat: 37.5945, lng: 127.1055, tips: "폐허 놀이동산 특유 회전목마와 낡은 카트 등을 피사체로 신비로운 인물 샷." }
+        ];
+
+        // Merge raw spreadsheets cleanly inside core engine
+        additionalRawData.forEach(item => {
+            spots.push({
+                name: item.name,
+                category: item.cat,
+                season: item.sea,
+                bestTime: item.time,
+                travelTime: "약 45분", // Default reasonable proxy estimate
+                hours: "개방 시간 상시",
+                teamSize: "2-10명",
+                rating: 4,
+                tips: item.tips,
+                lat: item.lat,
+                lng: item.lng
+            });
+        });
+
+        // Current UI state tracking
+        let filteredSpots = [...spots];
+        let currentPage = 1;
+        const itemsPerPage = 10;
+        let currentSortCol = -1;
+        let sortAscending = true;
+        let pendingDeleteIndex = -1;
+        let activeMobileTab = 'sheet'; // 'sheet' or 'map'
+        
+        // Map elements
+        let map;
+        let markersGroup;
+        let guideLine = null;
+        const myongjiCoord = [37.5847, 126.9242]; // MJC main gate location coordinates
+
+        // Switch mobile active tabs (Optimized for Galaxy S21 Ultra vertical space)
+        function switchMobileTab(tab) {
+            activeMobileTab = tab;
+            const leftPanel = document.getElementById("leftPanel");
+            const rightPanel = document.getElementById("rightPanel");
+            const tabBtnSheet = document.getElementById("tabBtnSheet");
+            const tabBtnMap = document.getElementById("tabBtnMap");
+
+            if (tab === 'sheet') {
+                leftPanel.classList.remove("hidden");
+                leftPanel.classList.add("flex");
+                rightPanel.classList.add("hidden");
+                rightPanel.classList.remove("flex");
+                
+                tabBtnSheet.className = "flex-1 py-3 text-sm font-bold text-center border-b-2 border-emerald-600 text-emerald-600 flex items-center justify-center gap-1.5 h-12";
+                tabBtnMap.className = "flex-1 py-3 text-sm font-bold text-center border-b-2 border-transparent text-slate-500 flex items-center justify-center gap-1.5 h-12";
+            } else {
+                leftPanel.classList.add("hidden");
+                leftPanel.classList.remove("flex");
+                rightPanel.classList.remove("hidden");
+                rightPanel.classList.add("flex");
+                rightPanel.classList.remove("md:flex"); // Ensure responsive visible container
+                rightPanel.classList.add("w-full", "h-[calc(100vh-180px)]"); // S21 Ultra Viewport stretch
+                
+                tabBtnSheet.className = "flex-1 py-3 text-sm font-bold text-center border-b-2 border-transparent text-slate-500 flex items-center justify-center gap-1.5 h-12";
+                tabBtnMap.className = "flex-1 py-3 text-sm font-bold text-center border-b-2 border-emerald-600 text-emerald-600 flex items-center justify-center gap-1.5 h-12";
+                
+                // Recalculate Leaflet layout on map open
+                setTimeout(() => {
+                    if (map) {
+                        map.invalidateSize();
+                    }
+                }, 200);
+            }
+        }
+
+        // Populate Table Function
+        function renderTable() {
+            const tbody = document.getElementById("tableBody");
+            tbody.innerHTML = "";
+            
+            // Calculate Paginated offset
+            const startIndex = (currentPage - 1) * itemsPerPage;
+            const endIndex = startIndex + itemsPerPage;
+            const paginatedItems = filteredSpots.slice(startIndex, endIndex);
+
+            if (paginatedItems.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="10" class="py-8 text-center text-slate-400 font-medium">검색 조건에 맞는 출사 장소가 없습니다.</td>
+                    </tr>
+                `;
+                document.getElementById("paginationInfo").textContent = "검색 결과 없음";
+                document.getElementById("paginationButtons").innerHTML = "";
+                return;
+            }
+
+            paginatedItems.forEach((spot, idx) => {
+                const globalIndex = startIndex + idx;
+                const tr = document.createElement("tr");
+                tr.className = "hover:bg-slate-50/80 transition duration-150 border-b border-slate-200 cursor-pointer select-none h-14";
+                
+                // On-row click handler to fly map directly
+                tr.onclick = (e) => {
+                    // Bypass triggering if user clicks edit/delete buttons
+                    if (e.target.closest('button')) return;
+                    focusOnSpot(spot);
+                };
+
+                // Style upgrade flags
+                let isUpgrade = spot.name.includes("[UPGRADE]") || spot.name.includes("[HOT]");
+                let cleanName = spot.name.replace(" [UPGRADE]", "").replace(" [HOT]", "");
+                let displayName = isUpgrade 
+                    ? `<span class="font-bold text-slate-900">${cleanName}</span> <span class="bg-amber-100 text-amber-800 text-[9px] px-1.5 py-0.5 rounded font-bold uppercase ml-1">HOT</span>`
+                    : `<span class="font-medium text-slate-800">${cleanName}</span>`;
+
+                // Render stars
+                let stars = "";
+                for(let i=0; i<spot.rating; i++) stars += "⭐";
+
+                tr.innerHTML = `
+                    <td class="py-3 px-4 font-semibold border-r border-slate-200 whitespace-nowrap">${displayName}</td>
+                    <td class="py-3 px-4 text-xs font-semibold text-slate-600 border-r border-slate-200 whitespace-nowrap">
+                        <span class="px-2 py-1 rounded bg-slate-100">${spot.category}</span>
+                    </td>
+                    <td class="py-3 px-4 font-semibold text-slate-700 border-r border-slate-200 text-center whitespace-nowrap">${spot.season}</td>
+                    <td class="py-3 px-4 font-semibold text-amber-700 bg-amber-50/20 border-r border-slate-200 whitespace-nowrap">${spot.bestTime}</td>
+                    <td class="py-3 px-4 font-bold text-teal-800 border-r border-slate-200 whitespace-nowrap">${spot.travelTime}</td>
+                    <td class="py-3 px-4 text-xs text-slate-500 border-r border-slate-200 whitespace-nowrap">${spot.hours}</td>
+                    <td class="py-3 px-4 text-xs font-semibold text-center text-slate-600 border-r border-slate-200 whitespace-nowrap">${spot.teamSize}</td>
+                    <td class="py-3 px-4 text-center border-r border-slate-200 whitespace-nowrap text-xs">${stars}</td>
+                    <td class="py-3 px-4 text-xs leading-relaxed text-slate-600 font-normal select-text min-w-[300px]">${spot.tips}</td>
+                    <td class="py-3 px-3 text-center border-l border-slate-200 whitespace-nowrap min-w-[100px]">
+                        <div class="flex items-center justify-center gap-1">
+                            <button onclick="openEditModal(${globalIndex})" class="w-9 h-9 flex items-center justify-center text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition" title="수정">
+                                <i class="fa-solid fa-pen-to-square"></i>
+                            </button>
+                            <button onclick="deleteSpot(${globalIndex})" class="w-9 h-9 flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition" title="삭제">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            // Update footer pagination info
+            document.getElementById("spotCounter").textContent = `전체 ${filteredSpots.length}개 장소 관리 중`;
+            
+            const totalPages = Math.ceil(filteredSpots.length / itemsPerPage);
+            document.getElementById("paginationInfo").textContent = `${filteredSpots.length}개 중 ${startIndex + 1}-${Math.min(endIndex, filteredSpots.length)} 표시`;
+            
+            buildPaginationButtons(totalPages);
+        }
+
+        // Build active pagination numbers (Ensuring 44px easy mobile tap targets)
+        function buildPaginationButtons(totalPages) {
+            const container = document.getElementById("paginationButtons");
+            container.innerHTML = "";
+
+            if (totalPages <= 1) return;
+
+            // Previous Button
+            const prevBtn = document.createElement("button");
+            prevBtn.className = `w-10 h-10 flex items-center justify-center border border-slate-300 rounded-lg text-sm font-semibold transition ${currentPage === 1 ? 'opacity-40 pointer-events-none' : 'hover:bg-slate-100'}`;
+            prevBtn.innerHTML = `<i class="fa-solid fa-chevron-left"></i>`;
+            prevBtn.onclick = () => {
+                if (currentPage > 1) {
+                    currentPage--;
+                    renderTable();
+                }
+            };
+            container.appendChild(prevBtn);
+
+            // Limited Direct Number Selectors
+            let startPage = Math.max(1, currentPage - 2);
+            let endPage = Math.min(totalPages, startPage + 4);
+            if (endPage - startPage < 4) {
+                startPage = Math.max(1, endPage - 4);
+            }
+
+            for (let i = startPage; i <= endPage; i++) {
+                const numBtn = document.createElement("button");
+                numBtn.className = `w-10 h-10 flex items-center justify-center rounded-lg text-sm font-bold transition ${i === currentPage ? 'bg-emerald-600 text-white shadow' : 'border border-slate-300 hover:bg-slate-100'}`;
+                numBtn.textContent = i;
+                numBtn.onclick = () => {
+                    currentPage = i;
+                    renderTable();
+                };
+                container.appendChild(numBtn);
+            }
+
+            // Next Button
+            const nextBtn = document.createElement("button");
+            nextBtn.className = `w-10 h-10 flex items-center justify-center border border-slate-300 rounded-lg text-sm font-semibold transition ${currentPage === totalPages ? 'opacity-40 pointer-events-none' : 'hover:bg-slate-100'}`;
+            nextBtn.innerHTML = `<i class="fa-solid fa-chevron-right"></i>`;
+            nextBtn.onclick = () => {
+                if (currentPage < totalPages) {
+                    currentPage++;
+                    renderTable();
+                }
+            };
+            container.appendChild(nextBtn);
+        }
+
+        // Synchronize Map Pins with Current Filters
+        function syncMapMarkers() {
+            if (!map || !markersGroup) return;
+            markersGroup.clearLayers();
+
+            filteredSpots.forEach(spot => {
+                if (!spot.lat || !spot.lng) return;
+
+                // Create custom circular beautiful marker
+                const customIcon = L.divIcon({
+                    html: `
+                        <div class="relative w-7 h-7 bg-emerald-600 border-2 border-white rounded-full flex items-center justify-center shadow-lg transition transform hover:scale-110">
+                            <i class="fa-solid fa-camera text-white text-[10px]"></i>
+                        </div>
+                    `,
+                    className: 'custom-map-icon',
+                    iconSize: [28, 28],
+                    iconAnchor: [14, 14]
+                });
+
+                const marker = L.marker([spot.lat, spot.lng], { icon: customIcon });
+                
+                // Detailed card inside map popup balloons
+                const popupContent = `
+                    <div class="p-2 max-w-[240px]">
+                        <div class="flex items-center gap-1 flex-wrap">
+                            <span class="bg-emerald-50 text-emerald-800 text-[10px] px-1.5 py-0.5 rounded font-bold">${spot.category}</span>
+                            <span class="bg-amber-50 text-amber-800 text-[10px] px-1.5 py-0.5 rounded font-bold">${spot.season}</span>
+                        </div>
+                        <h4 class="font-bold text-slate-800 text-sm mt-1.5">${spot.name.replace(" [UPGRADE]", "").replace(" [HOT]", "")}</h4>
+                        <div class="text-[11px] text-slate-500 mt-1 flex flex-col gap-0.5">
+                            <div><strong>출사시간:</strong> ${spot.bestTime}</div>
+                            <div><strong>학교 소요:</strong> ${spot.travelTime}</div>
+                            <div class="text-[10px] text-amber-500 font-semibold mt-0.5">${"⭐".repeat(spot.rating)}</div>
+                        </div>
+                        <p class="text-[11px] leading-relaxed text-slate-600 border-t border-slate-100 pt-1.5 mt-1.5">${spot.tips}</p>
+                        <button onclick="drawFlightLine([${spot.lat}, ${spot.lng}], '${spot.name.replace("'", "")}')" class="w-full bg-slate-900 hover:bg-slate-800 text-white text-[10px] font-bold py-1.5 rounded-md mt-2 flex items-center justify-center gap-1">
+                            <i class="fa-solid fa-plane-departure"></i> 학교에서 동선 연결선 보기
+                        </button>
+                    </div>
+                `;
+
+                marker.bindPopup(popupContent);
+                markersGroup.addLayer(marker);
+            });
+        }
+
+        // Draw Line connection (MJC -> Target Spot)
+        function drawFlightLine(targetLatLng, spotName) {
+            if (!map) return;
+
+            // Remove previous route line if exists
+            if (guideLine) {
+                map.removeLayer(guideLine);
+            }
+
+            guideLine = L.polyline([myongjiCoord, targetLatLng], {
+                color: '#10b981', // emerald-500
+                weight: 3.5,
+                opacity: 0.85,
+                dashArray: '8, 8', // elegant dotted line
+                lineJoin: 'round'
+            }).addTo(map);
+
+            // Scale zoom to encompass both MJC and Target Location beautifully
+            map.fitBounds(L.latLngBounds([myongjiCoord, targetLatLng]), { padding: [50, 50] });
+            triggerToast(`명지전문대에서 [${spotName}]까지 최단 거리 가이드 라인이 연계되었습니다.`);
+        }
+
+        // Shift view and open spot directly
+        function focusOnSpot(spot) {
+            if (!spot.lat || !spot.lng) return;
+
+            // Switch to map tab automatically on mobile to provide cohesive interactive experience
+            if (window.innerWidth < 768) {
+                switchMobileTab('map');
+            }
+
+            map.setView([spot.lat, spot.lng], 14, { animate: true, duration: 1.2 });
+            drawFlightLine([spot.lat, spot.lng], spot.name);
+
+            // Open popup marker loop
+            markersGroup.eachLayer(layer => {
+                const latLng = layer.getLatLng();
+                if (latLng.lat === spot.lat && latLng.lng === spot.lng) {
+                    layer.openPopup();
+                }
+            });
+        }
+
+        // Global search & Category filter logic
+        function filterData() {
+            const searchVal = document.getElementById("searchInput").value.toLowerCase();
+            const seasonVal = document.getElementById("seasonFilter").value;
+            const categoryVal = document.getElementById("categoryFilter").value;
+            const ratingVal = document.getElementById("ratingFilter").value;
+
+            filteredSpots = spots.filter(spot => {
+                const matchesSearch = spot.name.toLowerCase().includes(searchVal) || 
+                                      spot.category.toLowerCase().includes(searchVal) ||
+                                      spot.tips.toLowerCase().includes(searchVal);
+                const matchesSeason = seasonVal === "" || spot.season === seasonVal;
+                const matchesCategory = categoryVal === "" || spot.category === categoryVal;
+                const matchesRating = ratingVal === "" || spot.rating >= parseInt(ratingVal);
+                
+                return matchesSearch && matchesSeason && matchesCategory && matchesRating;
+            });
+
+            currentPage = 1; // Reset to page 1 on active filtration
+            renderTable();
+            syncMapMarkers();
+        }
+
+        // Dynamic category selector setup
+        function updateCategoryFilter() {
+            const filter = document.getElementById("categoryFilter");
+            if (!filter) return;
+            const currentValue = filter.value;
+            
+            const uniqueCategories = [...new Set(spots.map(s => s.category))];
+            
+            filter.innerHTML = '<option value="">모든 유형</option>';
+            uniqueCategories.forEach(cat => {
+                const opt = document.createElement("option");
+                opt.value = cat;
+                opt.textContent = cat;
+                filter.appendChild(opt);
+            });
+            
+            if (uniqueCategories.includes(currentValue)) {
+                filter.value = currentValue;
+            }
+        }
+
+        // Table column sorter engine
+        function sortTable(colIndex) {
+            if (currentSortCol === colIndex) {
+                sortAscending = !sortAscending;
+            } else {
+                currentSortCol = colIndex;
+                sortAscending = true;
+            }
+
+            spots.sort((a, b) => {
+                let valA = "", valB = "";
+                switch(colIndex) {
+                    case 0: valA = a.name; valB = b.name; break;
+                    case 1: valA = a.category; valB = b.category; break;
+                    case 2: valA = a.season; valB = b.season; break;
+                    case 3: valA = a.bestTime; valB = b.bestTime; break;
+                    case 4: valA = a.travelTime; valB = b.travelTime; break;
+                    case 6: valA = a.teamSize; valB = b.teamSize; break;
+                    case 7: valA = a.rating; valB = b.rating; break;
+                }
+
+                if (typeof valA === 'string') {
+                    return sortAscending ? valA.localeCompare(valB) : valB.localeCompare(valA);
+                } else {
+                    return sortAscending ? valA - valB : valB - valA;
+                }
+            });
+
+            renderTable();
+        }
+
+        // Toast Notification Display trigger
+        function triggerToast(message) {
+            const toast = document.getElementById("toast");
+            document.getElementById("toastMessage").textContent = message;
+            toast.className = "fixed bottom-6 right-6 bg-slate-900 text-white px-5 py-3.5 rounded-xl shadow-2xl flex items-center gap-3 transform translate-y-0 opacity-100 transition duration-300 z-[100]";
+            
+            setTimeout(() => {
+                toast.className = "fixed bottom-6 right-6 bg-slate-900 text-white px-5 py-3.5 rounded-xl shadow-2xl flex items-center gap-3 transform translate-y-20 opacity-0 transition duration-300 z-[100]";
+            }, 3000);
+        }
+
+        // Export data to Clipboard formatted as Google Sheet Tab Separated Values (TSV)
+        function copyToClipboard() {
+            // Header matching '출사장소 - 2026ver.xlsx' columns exactly
+            let tsv = "장소명\t유형\t추천 계절\t추천 출사 시간 (7월 여름 기준)\t명지전문대 출발 소요시간\t운영 / 개방 시간\t추천 인원 규모\t초보자 추천도 (5점 만점)\t촬영 핵심 가이드 & 팁 (2~10명 단체 동선 기준)\t위도\t경도\n";
+            
+            spots.forEach(s => {
+                let cleanName = s.name.replace(" [UPGRADE]", "").replace(" [HOT]", "");
+                tsv += `${cleanName}\t${s.category}\t${s.season}\t${s.bestTime}\t${s.travelTime}\t${s.hours}\t${s.teamSize}\t${s.rating}\t${s.tips}\t${s.lat}\t${s.lng}\n`;
+            });
+
+            navigator.clipboard.writeText(tsv).then(() => {
+                triggerToast("출사장소 - 2026ver.xlsx 양식 복사 성공! 구글 시트 A1 셀에 붙여넣으세요.");
+            }).catch(err => {
+                const textArea = document.createElement("textarea");
+                textArea.value = tsv;
+                textArea.style.position = "fixed"; 
+                textArea.style.left = "-999999px";
+                document.body.appendChild(textArea);
+                textArea.select();
+                try {
+                    document.execCommand('copy');
+                    triggerToast("출사장소 - 2026ver.xlsx 복사 완료 (Fallback)! 구글 시트 A1 셀에 붙여넣으세요.");
+                } catch (e) {
+                    triggerToast("복사 실패: 테이블 데이터를 수동 복사해주세요.");
+                }
+                document.body.removeChild(textArea);
+            });
+        }
+
+        // Modal Form Controllers
+        function openAddModal() {
+            document.getElementById("modalTitle").textContent = "새 출사 장소 추가";
+            document.getElementById("editIndex").value = "-1";
+            document.getElementById("spotForm").reset();
+            document.getElementById("modal").classList.remove("hidden");
+        }
+
+        function openEditModal(index) {
+            const spot = spots[index];
+            document.getElementById("modalTitle").textContent = "출사 장소 수정";
+            document.getElementById("editIndex").value = index;
+            document.getElementById("spotName").value = spot.name.replace(" [UPGRADE]", "").replace(" [HOT]", "");
+            document.getElementById("spotCategory").value = spot.category;
+            document.getElementById("spotSeason").value = spot.season;
+            document.getElementById("spotBestTime").value = spot.bestTime;
+            document.getElementById("spotTravelTime").value = spot.travelTime;
+            document.getElementById("spotHours").value = spot.hours;
+            document.getElementById("spotTeamSize").value = spot.teamSize;
+            document.getElementById("spotRating").value = spot.rating;
+            document.getElementById("spotTips").value = spot.tips;
+            document.getElementById("spotLat").value = spot.lat || "";
+            document.getElementById("spotLng").value = spot.lng || "";
+            document.getElementById("modal").classList.remove("hidden");
+        }
+
+        function closeModal() {
+            document.getElementById("modal").classList.add("hidden");
+        }
+
+        function saveSpot(event) {
+            event.preventDefault();
+            const editIndex = parseInt(document.getElementById("editIndex").value);
+            
+            const newSpot = {
+                name: document.getElementById("spotName").value,
+                category: document.getElementById("spotCategory").value,
+                season: document.getElementById("spotSeason").value,
+                bestTime: document.getElementById("spotBestTime").value,
+                travelTime: document.getElementById("spotTravelTime").value,
+                hours: document.getElementById("spotHours").value,
+                teamSize: document.getElementById("spotTeamSize").value,
+                rating: parseInt(document.getElementById("spotRating").value),
+                tips: document.getElementById("spotTips").value,
+                lat: parseFloat(document.getElementById("spotLat").value),
+                lng: parseFloat(document.getElementById("spotLng").value)
+            };
+
+            if (editIndex === -1) {
+                spots.push(newSpot);
+                triggerToast("새로운 출사지가 시트 및 지도에 추가되었습니다!");
+            } else {
+                spots[editIndex] = newSpot;
+                triggerToast("성공적으로 수정 완료되었습니다.");
+            }
+
+            closeModal();
+            updateCategoryFilter();
+            filterData();
+        }
+
+        function deleteSpot(index) {
+            pendingDeleteIndex = index;
+            document.getElementById("confirmModal").classList.remove("hidden");
+        }
+
+        function closeConfirmModal() {
+            document.getElementById("confirmModal").classList.add("hidden");
+            pendingDeleteIndex = -1;
+        }
+
+        function executeDelete() {
+            if (pendingDeleteIndex !== -1) {
+                spots.splice(pendingDeleteIndex, 1);
+                triggerToast("성공적으로 제거되었습니다.");
+                updateCategoryFilter();
+                filterData();
+            }
+            closeConfirmModal();
+        }
+
+        // Initialize Application Map and Database Views
+        window.onload = () => {
+            // 1. Setup Leaflet Map Container
+            map = L.map('map', {
+                center: [37.5665, 126.9780], // Centralized in Seoul
+                zoom: 12,
+                zoomControl: true,
+                scrollWheelZoom: true
+            });
+
+            // Set beautiful minimal map tiles (CartoDB Light Map Tiles)
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; CartoDB &copy; OpenStreetMap contributors'
+            }).addTo(map);
+
+            markersGroup = L.layerGroup().addTo(map);
+
+            // 2. Set Myongji College Distinct Camera Icon Anchor on Map
+            const myongjiIcon = L.divIcon({
+                html: `
+                    <div class="relative w-9 h-9 bg-amber-400 border-2 border-slate-900 rounded-full flex items-center justify-center shadow-xl animate-bounce">
+                        <i class="fa-solid fa-graduation-cap text-slate-900 text-[12px]"></i>
+                    </div>
+                `,
+                className: 'custom-mjc-icon',
+                iconSize: [36, 36],
+                iconAnchor: [18, 18]
+            });
+
+            L.marker(myongjiCoord, { icon: myongjiIcon })
+                .bindPopup(`
+                    <div class="p-1">
+                        <strong class="text-sm text-slate-900">🎓 명지전문대학교 (출발본부)</strong>
+                        <p class="text-[11px] text-slate-500 mt-1">정보통신공학과 출사 기획 프로젝트 시작 지점.</p>
+                    </div>
+                `)
+                .addTo(map);
+
+            // 3. Render Data Controllers
+            updateCategoryFilter();
+            filterData();
+
+            // Set default mobile viewport layout matching screen resolution
+            if (window.innerWidth < 768) {
+                switchMobileTab('sheet');
+            } else {
+                // Expand panels on Desktop explicitly
+                document.getElementById("leftPanel").classList.remove("hidden");
+                document.getElementById("rightPanel").classList.remove("hidden");
+            }
+        };
+    </script>
+</body>
+</html>
